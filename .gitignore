@@ -1,0 +1,9 @@
+# 백업·캐시·로그는 올리지 않는다
+backups/
+__pycache__/
+*.pyc
+.claude/
+*.log
+*.bak_*
+*.zip
+secrets.yaml
