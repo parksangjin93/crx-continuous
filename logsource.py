@@ -65,7 +65,8 @@ PARTIAL_FLUSH_S = 0.15
 
 # 장비로 보내는 글자를 나눠 보내는 단위와 간격 (write() 설명 참고).
 # 115200bps 에서 16바이트는 약 1.4ms. 장비 UART FIFO 를 넘지 않는 크기로 잡았다.
-TX_CHUNK = 16
+# 2026-12-14: 효과가 없고 오히려 나빠져서 끔 (0 = 한 번에 보냄).
+TX_CHUNK = 0
 TX_GAP_S = 0.01
 
 
@@ -302,8 +303,18 @@ class SerialLogSource(LogSource):
         # 빠져 엉뚱한 파일이 생기거나 설정 적용이 실패했다.
         # TX_CHUNK 바이트씩 끊고 사이에 TX_GAP_S 를 둬서 장비가 비울 틈을 준다.
         # 250자 명령 기준 약 0.2초 늘어난다.
+        #
+        # 2026-12-14 되돌림: 나눠 보내기(16B/10ms)를 12/10~12/14 실행에 써 보니
+        # 글자 빠짐이 오히려 늘었다 (쓰기 명령 기준 약 0.05% -> 0.4%, 6건/1,510건).
+        # 빠지는 자리도 줄의 78~79번째 바이트로 몰렸다. 보내는 시간이 0.02초에서
+        # 0.3초로 길어져 장비가 수신을 못 받는 구간과 겹칠 확률이 커진 것으로
+        # 보인다(원인 미확정). TX_CHUNK = 0 이면 예전처럼 한 번에 보낸다.
         raw = data.encode()
         with self._lock:
+            if TX_CHUNK <= 0:
+                self._ser.write(raw)
+                self._ser.flush()
+                return
             for i in range(0, len(raw), TX_CHUNK):
                 if i:
                     time.sleep(TX_GAP_S)
