@@ -265,6 +265,13 @@ class InputGate:
     def __init__(self, product: str, base_log_dir: Path):
         self.lock_path = Path(base_log_dir) / f"dut_{product}.lock"
         self._busy = threading.Lock()
+        # 로거가 입력 접속 도중에 죽으면(PC 재시작 등) lock 파일이 남는다.
+        # 방금 시작한 로거에는 입력 접속이 있을 수 없으므로 남은 것은 지운다.
+        try:
+            self.lock_path.unlink()
+            print(f"[{product}] 남아 있던 {self.lock_path.name} 삭제")
+        except OSError:
+            pass
 
     def try_acquire(self) -> bool:
         acquired = self._busy.acquire(blocking=False)
